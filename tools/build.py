@@ -111,6 +111,9 @@ def main():
         shutil.copyfile(workspace / "LICENSE", package / "javascript" / "kit" / "LICENSE.idrive7-apps")
         shutil.copyfile(ROOT / "LICENSE", package / "LICENSE")
         shutil.copyfile(ROOT / "LICENSE.mgu-browser", package / "LICENSE.mgu-browser")
+        artwork = package / "artwork"
+        shutil.copytree(ROOT / "artwork", artwork)
+        shutil.copyfile(ROOT / "LICENSE.mihomo", artwork / "LICENSE.GPL-3.0")
         file = args.out / f"{APP}@{spec['version']}.tgz"
         archive_folder(package, file)
         print(file.resolve())

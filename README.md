@@ -4,7 +4,7 @@
 
 ## 安装并运行
 
-1. 通过 MGU Store 或 mgu-deploy 安装 clash_bmw_id7@0.2.1.tgz。发布包省略 BMW OAP SDK，安装器需要从同一台车机已有的合格 SDK donor 准备依赖。该流程复用公开 ID7 App Kit。0.2.1 的中文前端可直接连接 0.2.0 运行时。
+1. 通过 MGU Store 或 mgu-deploy 安装 clash_bmw_id7@0.2.2.tgz。发布包省略 BMW OAP SDK，安装器需要从同一台车机已有的合格 SDK donor 准备依赖。该流程复用公开 ID7 App Kit。0.2.2 的中文前端可直接连接 0.2.0 运行时。
 2. 在 SSH 终端将 Clash-For-BMW-ID7-runtime-0.2.0.tar.gz 解压至可执行分区，例如 /tmp。目标目录需要允许 Uplink 的专用 UID 遍历。
 3. 进入 clash-bmw-id7 目录，在前台运行下方的启动命令。这需要已有的 MGU Uplink 和有效的 IPv4 租约。已经有合适出网环境时，可以加上 local 参数。
 4. 从 ID7 的已安装应用打开 **Clash For BMW ID7**。启动程序会自动将本机控制权限配对给该 OAP 应用。
@@ -36,3 +36,5 @@ python tools/build_runtime.py --mihomo ./mihomo --js-yaml ./js-yaml-4.1.1.tgz --
 OAP 构建可用 --kit 传入已下载的同一 SHA‑256 App Kit 源码包。--sdk 仅用于带合法本地 donor 的私有台架测试。运行时构建接收官方 Mihomo v1.19.34 Linux amd64-v1 二进制和两个 npm 源码压缩包，脚本验证固定摘要。 [Mihomo v1.19.34](https://github.com/MetaCubeX/mihomo/tree/v1.19.34)
 
 画布、触摸和旋钮集成采用 ID7 App Kit。全宽布局适配参考 MGU Browser 的 MIT 实现，许可留在 LICENSE.mgu-browser。Mihomo 二进制继续适用 GPL-3.0，许可在 LICENSE.mihomo。 [ID7 App Kit](https://github.com/cauliflowermossgrape/idrive7-apps) · [MGU Browser](https://github.com/pllanaio/mgu-browser)
+
+车机入口使用 Dreamacro 设计的 Clash 原版标志。原图、尺寸调整说明及 GPL 许可见 [图标署名](artwork/NOTICE.md)。
