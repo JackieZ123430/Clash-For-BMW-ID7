@@ -32,6 +32,13 @@ function nodeLabel(name) {
     return name || '未选择';
 }
 
+function fitLabel(c, text, width) {
+    if (c.textWidth(text, 23, { literal: true }) <= width) return text;
+    const chars = Array.from(text);
+    while (chars.length && c.textWidth(chars.join('') + '…', 23, { literal: true }) > width) chars.pop();
+    return chars.join('') + '…';
+}
+
 function size(bytes, rate) {
     const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
     let value = bytes || 0;
@@ -85,6 +92,8 @@ function overview(c, state) {
 function proxies(c, state, cmd) {
     const step = 6;
     const start = Math.min(state.offset, Math.floor(Math.max(0, state.nodes.length - 1) / step) * step);
+    const speed = state.speedTest;
+    const testing = speed && speed.done < speed.total;
     c.text('代理节点', 330, 65, 37, C.text);
     c.text('当前出口  ' + nodeLabel(state.current).slice(0, 52), 332, 107, 23, C.muted,
         { literal: true });
@@ -92,11 +101,18 @@ function proxies(c, state, cmd) {
     state.nodes.slice(start, start + step).forEach((name, index) => {
         const x = 330 + (index % 2) * 593;
         const y = 141 + Math.floor(index / 2) * 79;
-        button(c, 'node-' + (start + index), nodeLabel(name).slice(0, 46), x, y, 570, 64,
+        const result = speed && speed.results[name];
+        const tested = speed && Object.prototype.hasOwnProperty.call(speed.results, name);
+        button(c, 'node-' + (start + index), fitLabel(c, nodeLabel(name), tested ? 416 : 538), x, y, 570, 64,
             () => cmd.select(name), name === state.current);
+        if (tested) c.text(result === null ? '不可达' : result + ' ms', x + 550, y + 42, 21,
+            result === null ? C.warning : C.live, { align: 'right', literal: true });
     });
     if (start > 0) button(c, 'previous', '上一页', 330, 398, 148, 42, () => cmd.page(-step), false);
     if (start + step < state.nodes.length) button(c, 'next', '下一页', 492, 398, 118, 42, () => cmd.page(step), false);
+    const caption = testing ? `测速中 ${speed.done}/${speed.total}` : '一键测速';
+    button(c, 'speed-test', caption, 1322, 398, 212, 42, cmd.speedTest, state.ready && !testing);
+    if (speed && !testing) c.text(`已测 ${speed.total} 个节点`, 1298, 426, 20, C.muted, { align: 'right' });
 }
 
 function importPage(c, state, cmd) {

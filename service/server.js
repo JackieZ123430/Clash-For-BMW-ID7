@@ -24,6 +24,9 @@ const streams = new Set();
 let traffic = { up: 0, down: 0, upTotal: 0, downTotal: 0 };
 let draining = false;
 let changing = false;
+let speedTest = null;
+const speedQuery = '?timeout=4000&expected=204&url=' +
+    encodeURIComponent('http://cp.cloudflare.com/generate_204');
 
 function privateWrite(file, data, owner) {
     const temporary = file + '.' + crypto.randomBytes(8).toString('hex');
@@ -137,7 +140,32 @@ async function status() {
     const [selection, running] = await Promise.all([core('GET', '/proxies/' + group), core('GET', '/configs')]);
     const mixedPort = Number(running['mixed-port']) || 0;
     return { current: selection.now, nodes: selection.all || [], enabled: mixedPort > 0,
-        mixedPort, traffic, samples: samples.slice(), logs: logs.slice() };
+        mixedPort, traffic, samples: samples.slice(), logs: logs.slice(), speedTest };
+}
+
+async function startSpeedTest() {
+    if (speedTest && speedTest.done < speedTest.total) return speedTest;
+    const config = baseConfig();
+    if (!config['mixed-port']) throw new Error('Turn the proxy on before testing');
+    const names = (config.proxies || []).map(node => node.name);
+    if (!names.length) throw new Error('Import proxy nodes before testing');
+    const test = { total: names.length, done: 0, results: Object.create(null) };
+    speedTest = test;
+    let index = 0;
+    async function worker() {
+        while (speedTest === test && index < names.length) {
+            const name = names[index++];
+            let delay = null;
+            try {
+                const reply = await core('GET', '/proxies/' + encodeURIComponent(name) + '/delay' + speedQuery);
+                if (reply && Number.isInteger(reply.delay) && reply.delay >= 0) delay = reply.delay;
+            } catch (_) { /* Report an unreachable node and continue the batch. */ }
+            test.results[name] = delay;
+            test.done++;
+        }
+    }
+    for (let workerIndex = 0; workerIndex < Math.min(6, names.length); workerIndex++) worker();
+    return test;
 }
 
 async function change(operation) {
@@ -178,7 +206,10 @@ async function setEnabled(enabled) {
         await patch(previous);
         throw error;
     }
-    if (!enabled) await core('DELETE', '/connections');
+    if (!enabled) {
+        speedTest = null;
+        await core('DELETE', '/connections');
+    }
     return status();
 }
 
@@ -212,6 +243,7 @@ async function apply(input) {
             await core('PUT', '/configs?force=true', { path: activeConfig ? uplink : profile });
             throw new Error('The imported profile could not be saved');
         }
+        speedTest = null;
         return { imported: nodes.length };
     } finally {
         try { fs.unlinkSync(candidate); } catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -249,6 +281,9 @@ const server = http.createServer(async (request, response) => {
     if (!authorized(request.headers.authorization)) return reply(401, { error: 'Pairing required' });
     try {
         if (request.method === 'GET' && request.url === '/status') return reply(200, await status());
+        if (request.method === 'POST' && request.url === '/speed-test') {
+            return reply(200, await change(startSpeedTest));
+        }
         if (request.method === 'POST' && request.url === '/import') {
             const input = (await body(request)).input;
             return reply(200, await change(() => apply(input)));

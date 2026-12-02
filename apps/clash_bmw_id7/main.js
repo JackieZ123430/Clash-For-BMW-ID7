@@ -25,6 +25,9 @@ const messages = {
     'Mihomo rejected the request': 'Mihomo 拒绝了请求',
     'Mihomo did not change its mixed port': 'Mihomo 未更新代理端口',
     'Mihomo timed out': 'Mihomo 响应超时',
+    'Turn the proxy on before testing': '请先开启代理再测速',
+    'Import proxy nodes before testing': '请先导入节点再测速',
+    'Unknown action': '请更新运行时后再测速',
 };
 
 function describeError(error) {
@@ -77,7 +80,7 @@ mgu.run({
         installLayout(ctx.display);
         const state = { tab: 'overview', current: '', nodes: [], logs: [], samples: [], offset: 0,
             enabled: false, mixedPort: 0, traffic: { up: 0, down: 0, upTotal: 0, downTotal: 0 },
-            input: '', message: '', ready: false, busy: false };
+            input: '', message: '', ready: false, busy: false, speedTest: null };
         const refresh = async () => {
             if (!ctx.ui.isVisible('MAIN') || state.busy) return;
             try {
@@ -98,6 +101,7 @@ mgu.run({
                 }
                 if (route === '/select') state.current = result.current;
                 if (route === '/enabled') Object.assign(state, result);
+                if (route === '/speed-test') state.speedTest = result;
                 state.message = message;
             } catch (error) {
                 state.message = describeError(error);
@@ -113,6 +117,11 @@ mgu.run({
                     state.enabled ? '代理已关闭' : '代理已开启');
             },
             select(name) { action('/select', { name }, '已切换代理节点'); },
+            speedTest() {
+                if (state.ready && (!state.speedTest || state.speedTest.done === state.speedTest.total)) {
+                    action('/speed-test', {}, '已开始测速');
+                }
+            },
             key(char) {
                 if (char === 'Backspace') state.input = state.input.slice(0, -1);
                 else if (state.input.length < 2048) state.input += char;

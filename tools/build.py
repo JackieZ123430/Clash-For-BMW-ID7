@@ -91,15 +91,15 @@ def main():
         code.APPS, code.SDK, code.DIST = map(str, (app_source.parent, sdk.resolve(), workspace / "dist"))
         code.build(APP)
         package = workspace / "dist" / APP / "source"
-        atlas = workspace / "kit" / "localization" / "fonts" / "diagnostic-zh-CN.json"
+        atlas = gzip.decompress((ROOT / "artwork" / "cjk.json.gz").read_bytes())
         characters = {char for source in app_source.glob("*.js")
                       for char in source.read_text(encoding="utf-8") if "\u4e00" <= char <= "\u9fff"}
-        atlas_sizes = json.loads(atlas.read_text(encoding="utf-8"))["sizes"]
+        atlas_sizes = json.loads(atlas)["sizes"]
         missing = sorted(char for char in characters
                          if any(str(ord(char)) not in size["glyphs"] for size in atlas_sizes))
         if missing:
             raise ValueError("Missing native Chinese glyphs: " + "".join(missing))
-        shutil.copyfile(atlas, package / "javascript" / "kit" / "fonts" / "cjk.json")
+        (package / "javascript" / "kit" / "fonts" / "cjk.json").write_bytes(atlas)
         meta = package / "package.json"
         data = json.loads(meta.read_text(encoding="utf-8"))
         if data.get("version") != spec["version"]:
@@ -112,7 +112,7 @@ def main():
         shutil.copyfile(ROOT / "LICENSE", package / "LICENSE")
         shutil.copyfile(ROOT / "LICENSE.mgu-browser", package / "LICENSE.mgu-browser")
         artwork = package / "artwork"
-        shutil.copytree(ROOT / "artwork", artwork)
+        shutil.copytree(ROOT / "artwork", artwork, ignore=shutil.ignore_patterns("cjk.json.gz"))
         shutil.copyfile(ROOT / "LICENSE.mihomo", artwork / "LICENSE.GPL-3.0")
         file = args.out / f"{APP}@{spec['version']}.tgz"
         archive_folder(package, file)

@@ -2,7 +2,7 @@
   "id": "clash_bmw_id7",
   "title": "Clash For BMW ID7",
   "description": "宝马 iDrive 7 原生代理管理",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "vendor": "custom",
   "loggingId": "CL7B",
   "maxDiskUsage": 16777216,
