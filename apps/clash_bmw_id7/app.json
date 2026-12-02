@@ -1,8 +1,8 @@
 {
   "id": "clash_bmw_id7",
   "title": "Clash For BMW ID7",
-  "description": "Native proxy and profile controls for BMW iDrive 7",
-  "version": "0.2.0",
+  "description": "宝马 iDrive 7 原生代理管理",
+  "version": "0.2.1",
   "vendor": "custom",
   "loggingId": "CL7B",
   "maxDiskUsage": 16777216,
@@ -12,7 +12,7 @@
     "kind": "canvas",
     "title": " ",
     "bar": false,
-    "buttons": [["BTN_CLOSE", "Close"]]
+    "buttons": [["BTN_CLOSE", "关闭"]]
   }],
   "settings": [],
   "config": {}

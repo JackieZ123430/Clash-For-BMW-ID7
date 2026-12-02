@@ -18,12 +18,18 @@ function button(c, id, label, x, y, width, height, press, active) {
 function sidebar(c, state, cmd) {
     c.fillRect(0, 0, 290, H, C.shell);
     c.text('Clash', 30, 63, 40, C.text);
-    c.text('FOR BMW ID7', 33, 96, 18, C.accent);
-    const tabs = [['overview', 'Overview'], ['proxies', 'Proxies'], ['import', 'Import'], ['logs', 'Live logs']];
+    c.text('BMW ID7', 33, 96, 18, C.accent);
+    const tabs = [['overview', '总览'], ['proxies', '代理节点'], ['import', '导入配置'], ['logs', '实时日志']];
     tabs.forEach(([tab, label], index) =>
         button(c, 'tab-' + tab, label, 30, 139 + index * 67, 230, 52,
             () => cmd.tab(tab), tab === state.tab));
-    button(c, 'close', 'Close', 30, 428, 230, 50, cmd.close, false);
+    button(c, 'close', '关闭', 30, 428, 230, 50, cmd.close, false);
+}
+
+function nodeLabel(name) {
+    if (name === 'DIRECT') return '直连';
+    if (name === 'REJECT') return '拒绝';
+    return name || '未选择';
 }
 
 function size(bytes, rate) {
@@ -36,15 +42,15 @@ function size(bytes, rate) {
 
 function overview(c, state) {
     const data = state.traffic;
-    c.text('Overview', 330, 65, 37, C.text);
-    c.text(state.ready && state.enabled ? 'Local proxy  127.0.0.1:' + state.mixedPort +
-        '  |  ' + state.current.slice(0, 46) : state.ready ? 'Local proxy disabled' : 'Connecting to service',
+    c.text('总览', 330, 65, 37, C.text);
+    c.text(state.ready && state.enabled ? '本机代理  127.0.0.1:' + state.mixedPort +
+        '  |  ' + nodeLabel(state.current).slice(0, 46) : state.ready ? '本机代理已关闭' : '正在连接服务',
     332, 103, 22, C.muted, { literal: true });
     const cards = [
-        ['Upload', size(data.up, true), C.live],
-        ['Download', size(data.down, true), C.download],
-        ['Total uploaded', size(data.upTotal, false), C.text],
-        ['Total downloaded', size(data.downTotal, false), C.text],
+        ['上传速率', size(data.up, true), C.live],
+        ['下载速率', size(data.down, true), C.download],
+        ['累计上传', size(data.upTotal, false), C.text],
+        ['累计下载', size(data.downTotal, false), C.text],
     ];
     cards.forEach(([label, value, color], index) => {
         const x = 330 + index * 305;
@@ -53,11 +59,11 @@ function overview(c, state) {
         c.text(value, x + 18, 188, 29, color, { literal: true });
     });
     c.roundRect(330, 227, 1204, 218, 12, C.shell);
-    c.text('Traffic  /  last 60 seconds', 350, 259, 23, C.text);
+    c.text('最近 60 秒流量', 350, 259, 23, C.text);
     c.roundRect(1183, 246, 9, 9, 4, C.live);
-    c.text('Upload', 1200, 257, 17, C.muted);
+    c.text('上传', 1200, 257, 17, C.muted);
     c.roundRect(1330, 246, 9, 9, 4, C.download);
-    c.text('Download', 1347, 257, 17, C.muted);
+    c.text('下载', 1347, 257, 17, C.muted);
     const x = 458, right = 1510, top = 285, bottom = 416;
     const peak = state.samples.reduce((max, sample) => Math.max(max, sample[0], sample[1]), 1024);
     const scale = Math.pow(2, Math.ceil(Math.log2(peak)));
@@ -79,25 +85,25 @@ function overview(c, state) {
 function proxies(c, state, cmd) {
     const step = 6;
     const start = Math.min(state.offset, Math.floor(Math.max(0, state.nodes.length - 1) / step) * step);
-    c.text('Proxies', 330, 65, 37, C.text);
-    c.text('Active route  ' + (state.current || '—').slice(0, 52), 332, 107, 23, C.muted,
+    c.text('代理节点', 330, 65, 37, C.text);
+    c.text('当前出口  ' + nodeLabel(state.current).slice(0, 52), 332, 107, 23, C.muted,
         { literal: true });
-    if (!state.nodes.length) c.text(state.ready ? 'Import a proxy profile to get started' : 'Waiting for Clash service', 332, 182, 25, C.muted);
+    if (!state.nodes.length) c.text(state.ready ? '请先导入代理配置' : '正在连接 Clash 服务', 332, 182, 25, C.muted);
     state.nodes.slice(start, start + step).forEach((name, index) => {
         const x = 330 + (index % 2) * 593;
         const y = 141 + Math.floor(index / 2) * 79;
-        button(c, 'node-' + (start + index), name.slice(0, 46), x, y, 570, 64,
+        button(c, 'node-' + (start + index), nodeLabel(name).slice(0, 46), x, y, 570, 64,
             () => cmd.select(name), name === state.current);
     });
-    if (start > 0) button(c, 'previous', 'Previous', 330, 398, 148, 42, () => cmd.page(-step), false);
-    if (start + step < state.nodes.length) button(c, 'next', 'Next', 492, 398, 118, 42, () => cmd.page(step), false);
+    if (start > 0) button(c, 'previous', '上一页', 330, 398, 148, 42, () => cmd.page(-step), false);
+    if (start + step < state.nodes.length) button(c, 'next', '下一页', 492, 398, 118, 42, () => cmd.page(step), false);
 }
 
 function importPage(c, state, cmd) {
-    c.text('Import proxy', 330, 65, 37, C.text);
-    c.text('Enter a subscription URL or an HTTP / SOCKS5 endpoint', 332, 105, 21, C.muted);
+    c.text('导入代理', 330, 65, 37, C.text);
+    c.text('输入订阅链接或 HTTP / SOCKS5 代理地址', 332, 105, 21, C.muted);
     c.roundRect(330, 126, 1205, 57, 9, C.item);
-    const shown = state.input ? '•'.repeat(Math.min(50, state.input.length)) + '  ' + state.input.length : 'https://…';
+    const shown = state.input ? '*'.repeat(Math.min(50, state.input.length)) + '  ' + state.input.length : 'https://…';
     c.text(shown, 348, 162, 23, C.text, { literal: true });
     const rows = state.symbols ? ['1234567890', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ':/.?&=%#@-_+~[]!$*(),;'] :
         ['1234567890', 'abcdefghijklmnopqrstuvwxyz', ':/.?&=%#@-_+~[]!$*(),;'];
@@ -107,15 +113,15 @@ function importPage(c, state, cmd) {
                 () => cmd.key(char), false);
         });
     }
-    button(c, 'shift', state.symbols ? 'Lowercase' : 'Uppercase', 330, 355, 166, 47, cmd.layout, false);
-    button(c, 'backspace', 'Backspace', 508, 355, 164, 47, () => cmd.key('Backspace'), false);
-    button(c, 'clear', 'Clear', 684, 355, 100, 47, cmd.clear, false);
-    button(c, 'save', state.busy ? 'Importing…' : 'Import', 1311, 355, 224, 47, cmd.import, true);
+    button(c, 'shift', state.symbols ? '切换小写' : '切换大写', 330, 355, 166, 47, cmd.layout, false);
+    button(c, 'backspace', '退格', 508, 355, 164, 47, () => cmd.key('Backspace'), false);
+    button(c, 'clear', '清空', 684, 355, 100, 47, cmd.clear, false);
+    button(c, 'save', state.busy ? '正在导入' : '导入', 1311, 355, 224, 47, cmd.import, true);
 }
 
 function logs(c, state) {
-    c.text('Live logs', 330, 65, 37, C.text);
-    if (!state.logs.length) c.text('New proxy connections appear here', 332, 155, 25, C.muted);
+    c.text('实时日志', 330, 65, 37, C.text);
+    if (!state.logs.length) c.text('新的代理连接将显示在这里', 332, 155, 25, C.muted);
     state.logs.slice(-8).reverse().forEach((line, index) => {
         const y = 105 + index * 43;
         if (index % 2 === 0) c.fillRect(329, y, 1207, 40, C.shell);
@@ -130,11 +136,11 @@ function view(c, state, cmd) {
     else if (state.tab === 'proxies') proxies(c, state, cmd);
     else if (state.tab === 'import') importPage(c, state, cmd);
     else logs(c, state);
-    button(c, 'proxy-power', state.enabled ? 'Proxy ON' : 'Proxy OFF', 1328, 26, 206, 52,
+    button(c, 'proxy-power', state.enabled ? '代理已开启' : '代理已关闭', 1328, 26, 206, 52,
         cmd.toggle, state.ready && state.enabled);
     c.fillRect(330, 452, 1207, 1, C.faint);
     c.roundRect(332, 475, 10, 10, 5, state.ready ? C.live : C.warning);
-    c.text(state.ready ? 'Mihomo connected' : 'Service unavailable', 353, 489, 21,
+    c.text(state.ready ? 'Mihomo 已连接' : '服务不可用', 353, 489, 21,
         state.ready ? C.live : C.warning);
     if (state.message) c.text(state.message.slice(0, 82), 658, 489, 21, C.muted, { literal: true });
 }

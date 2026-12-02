@@ -4,7 +4,7 @@
 
 ## 安装并运行
 
-1. 通过 MGU Store 或 mgu-deploy 安装 clash_bmw_id7@0.2.0.tgz。发布包省略 BMW OAP SDK，安装器需要从同一台车机已有的合格 SDK donor 准备依赖。该流程复用公开 ID7 App Kit。
+1. 通过 MGU Store 或 mgu-deploy 安装 clash_bmw_id7@0.2.1.tgz。发布包省略 BMW OAP SDK，安装器需要从同一台车机已有的合格 SDK donor 准备依赖。该流程复用公开 ID7 App Kit。0.2.1 的中文前端可直接连接 0.2.0 运行时。
 2. 在 SSH 终端将 Clash-For-BMW-ID7-runtime-0.2.0.tar.gz 解压至可执行分区，例如 /tmp。目标目录需要允许 Uplink 的专用 UID 遍历。
 3. 进入 clash-bmw-id7 目录，在前台运行下方的启动命令。这需要已有的 MGU Uplink 和有效的 IPv4 租约。已经有合适出网环境时，可以加上 local 参数。
 4. 从 ID7 的已安装应用打开 **Clash For BMW ID7**。启动程序会自动将本机控制权限配对给该 OAP 应用。
@@ -13,14 +13,14 @@
 sh start-native.sh
 ```
 
-总开关控制 127.0.0.1:17890 的 HTTP 和 SOCKS5 入口。关闭时断开现有代理连接，保留 App 管理通道，并将开关状态写入当前配置。Overview 显示最近 60 秒的上下行图、实时速率和本次内核运行期间的累计流量。当前版本的配置默认关闭 TUN。前台按 Ctrl+C 会停止运行时。放在 /tmp 的试运行会随车机重启清除。
+总开关控制 127.0.0.1:17890 的 HTTP 和 SOCKS5 入口。关闭时断开现有代理连接，保留 App 管理通道，并将开关状态写入当前配置。「总览」显示最近 60 秒的上下行图、实时速率和本次内核运行期间的累计流量。当前版本的配置默认关闭 TUN。前台按 Ctrl+C 会停止运行时。放在 /tmp 的试运行会随车机重启清除。
 
 ## 导入
 
-- 中控 **Import** 可输入 HTTPS 的 Clash YAML 订阅，或 HTTP、HTTPS、SOCKS5 单节点地址。单节点地址需要写端口。带路径或查询参数的 HTTPS 地址作为订阅处理。
+- 中控的「导入配置」可输入 HTTPS 的 Clash YAML 订阅，或 HTTP、HTTPS、SOCKS5 单节点地址。单节点地址需要写端口。带路径或查询参数的 HTTPS 地址作为订阅处理。
 - 本机已有 YAML 时，在已认证的终端运行下方命令。传入单独的减号可从标准输入读取。URL 和代理凭据留在台架本机。
 - 导入读取 Clash YAML 中的 proxies 列表。成功时替换本应用的代理列表，保留 DIRECT 和 REJECT。Mihomo 先验证候选配置，再热加载。订阅需要通过现有的出站配置访问。
-- 在 **Proxies** 里点选导入的节点。**Live logs** 会显示随后产生的 Mihomo 请求日志。
+- 在「代理节点」里点选导入的节点。「实时日志」会显示随后产生的 Mihomo 请求日志。
 
 ```sh
 node import-profile.js /path/to/profile.yaml
