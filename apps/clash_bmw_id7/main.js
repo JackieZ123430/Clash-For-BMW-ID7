@@ -46,7 +46,8 @@ function call(directory, method, route, payload) {
 mgu.run({
     start(ctx) {
         installLayout(ctx.display);
-        const state = { tab: 'proxies', current: '', nodes: [], logs: [], offset: 0,
+        const state = { tab: 'overview', current: '', nodes: [], logs: [], samples: [], offset: 0,
+            enabled: false, mixedPort: 0, traffic: { up: 0, down: 0, upTotal: 0, downTotal: 0 },
             input: '', message: '', ready: false, busy: false };
         const refresh = async () => {
             if (!ctx.ui.isVisible('MAIN') || state.busy) return;
@@ -67,6 +68,7 @@ mgu.run({
                     state.offset = 0;
                 }
                 if (route === '/select') state.current = result.current;
+                if (route === '/enabled') Object.assign(state, result);
                 state.message = message;
             } catch (error) {
                 state.message = error.message;
@@ -77,6 +79,10 @@ mgu.run({
         };
         const commands = {
             tab(tab) { state.tab = tab; state.offset = 0; state.message = ''; },
+            toggle() {
+                if (state.ready) action('/enabled', { enabled: !state.enabled },
+                    state.enabled ? 'Proxy turned off' : 'Proxy turned on');
+            },
             select(name) { action('/select', { name }, 'Active route updated'); },
             key(char) {
                 if (char === 'Backspace') state.input = state.input.slice(0, -1);

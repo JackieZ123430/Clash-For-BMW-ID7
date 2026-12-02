@@ -4,6 +4,7 @@ import argparse
 import base64
 import gzip
 import hashlib
+import json
 from pathlib import Path, PurePosixPath
 import shutil
 import tarfile
@@ -57,7 +58,8 @@ def main():
             shutil.copyfile(ROOT / "service" / name, service / name)
         for name, digest in VENDOR.items():
             dependency(getattr(args, name.replace("-", "_")), service / "node_modules" / name, digest)
-        artifact = args.out / "Clash-For-BMW-ID7-runtime-0.1.0.tar.gz"
+        version = json.loads((ROOT / "service" / "package.json").read_text(encoding="utf-8"))["version"]
+        artifact = args.out / f"Clash-For-BMW-ID7-runtime-{version}.tar.gz"
         with artifact.open("wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as zipped:
             with tarfile.open(fileobj=zipped, mode="w") as archive:
                 for item in [folder] + sorted(folder.rglob("*")):

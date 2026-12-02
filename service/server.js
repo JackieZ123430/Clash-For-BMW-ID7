@@ -17,9 +17,13 @@ const registry = '/var/opt/public/oap/oap_12201/data/apps/clash_bmw_id7.json';
 const group = 'MGU-Outbound';
 const servicePort = Number(process.env.CLASH_ID7_SERVICE_PORT || 17895);
 const accessFile = path.join(state, 'native-service.json');
+const portFile = path.join(state, 'native-proxy-port');
 const logs = [];
+const samples = [];
+const streams = new Set();
+let traffic = { up: 0, down: 0, upTotal: 0, downTotal: 0 };
 let draining = false;
-let editing = false;
+let changing = false;
 
 function privateWrite(file, data, owner) {
     const temporary = file + '.' + crypto.randomBytes(8).toString('hex');
@@ -58,6 +62,10 @@ function provision() {
 }
 
 function baseConfig() { return yaml.load(fs.readFileSync(profile, 'utf8')); }
+function serialized(config) {
+    return yaml.dump(config, { noRefs: true, lineWidth: -1 })
+        .replace(/^secret: .*$/m, "secret: '" + config.secret.replace(/'/g, "''") + "'");
+}
 function controller(config) {
     const match = /^127\.0\.0\.1:(\d+)$/.exec(config['external-controller'] || '');
     if (!match || !config.secret || Number(match[1]) > 65535) throw new Error('Core needs a password-protected loopback controller');
@@ -93,34 +101,88 @@ function core(method, route, body) {
     });
 }
 
-function logStream() {
+function stream(route, receive) {
     if (draining) return;
     const config = baseConfig();
-    const ws = new WebSocket('ws://127.0.0.1:' + controller(config) +
-        '/logs?level=info&token=' + encodeURIComponent(config.secret), { maxPayload: 16384 });
+    const auth = (route.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(config.secret);
+    const ws = new WebSocket('ws://127.0.0.1:' + controller(config) + route + auth, { maxPayload: 16384 });
+    streams.add(ws);
     ws.on('message', bytes => {
-        try {
-            const value = JSON.parse(bytes.toString());
-            if (typeof value.payload !== 'string') return;
-            const clean = value.payload.replace(/https?:\/\/[^\s]+/g, '[URL]')
-                .replace(/(token|password|secret)=[^\s&]+/gi, '$1=[hidden]');
-            logs.push(clean.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 300));
-            if (logs.length > 60) logs.shift();
-        } catch (_) { /* Ignore a malformed log entry. */ }
+        try { receive(JSON.parse(bytes.toString())); }
+        catch (_) { /* Ignore malformed stream data. */ }
     });
     ws.on('error', () => {});
-    ws.on('close', () => { if (!draining) setTimeout(logStream, 1500); });
-    return ws;
+    ws.on('close', () => {
+        streams.delete(ws);
+        if (!draining) setTimeout(() => stream(route, receive), 1500);
+    });
+}
+
+function receiveLog(value) {
+    if (typeof value.payload !== 'string') return;
+    const clean = value.payload.replace(/https?:\/\/[^\s]+/g, '[URL]')
+        .replace(/(token|password|secret)=[^\s&]+/gi, '$1=[hidden]');
+    logs.push(clean.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 300));
+    if (logs.length > 60) logs.shift();
+}
+
+function receiveTraffic(value) {
+    const number = key => Number.isFinite(value[key]) && value[key] >= 0 ? value[key] : 0;
+    traffic = { up: number('up'), down: number('down'), upTotal: number('upTotal'), downTotal: number('downTotal') };
+    samples.push([traffic.up, traffic.down]);
+    if (samples.length > 60) samples.shift();
 }
 
 async function status() {
-    const selection = await core('GET', '/proxies/' + group);
-    return { current: selection.now, nodes: selection.all || [], logs: logs.slice() };
+    const [selection, running] = await Promise.all([core('GET', '/proxies/' + group), core('GET', '/configs')]);
+    const mixedPort = Number(running['mixed-port']) || 0;
+    return { current: selection.now, nodes: selection.all || [], enabled: mixedPort > 0,
+        mixedPort, traffic, samples: samples.slice(), logs: logs.slice() };
+}
+
+async function change(operation) {
+    if (changing) throw new Error('Another operation is in progress');
+    changing = true;
+    try { return await operation(); }
+    finally { changing = false; }
+}
+
+async function setEnabled(enabled) {
+    if (typeof enabled !== 'boolean') throw new Error('Expected an On or Off setting');
+    const running = await core('GET', '/configs');
+    const previous = Number(running['mixed-port']) || 0;
+    let wanted = previous || 17890;
+    if (fs.existsSync(portFile)) {
+        const remembered = Number(fs.readFileSync(portFile, 'utf8'));
+        if (!previous && Number.isInteger(remembered) && remembered >= 1 && remembered <= 65535) wanted = remembered;
+    }
+    if (previous) privateWrite(portFile, String(previous));
+    const next = enabled ? wanted : 0;
+    if (next === previous) return status();
+
+    const files = (fs.existsSync(uplink) ? [profile, uplink] : [profile]).map(file => ({
+        file, owner: fs.statSync(file), before: fs.readFileSync(file, 'utf8'),
+    }));
+    const patch = port => core('PATCH', '/configs', { 'mixed-port': port });
+    await patch(next);
+    try {
+        const updated = await core('GET', '/configs');
+        if ((Number(updated['mixed-port']) || 0) !== next) throw new Error('Mihomo did not change its mixed port');
+        for (const item of files) {
+            const config = yaml.load(item.before);
+            config['mixed-port'] = next;
+            privateWrite(item.file, serialized(config), item.owner);
+        }
+    } catch (error) {
+        for (const item of files) privateWrite(item.file, item.before, item.owner);
+        await patch(previous);
+        throw error;
+    }
+    if (!enabled) await core('DELETE', '/connections');
+    return status();
 }
 
 async function apply(input) {
-    if (editing) throw new Error('Another profile is being imported');
-    editing = true;
     const candidate = path.join(state, 'native-import.' + crypto.randomBytes(8).toString('hex') + '.yaml');
     try {
         const config = baseConfig();
@@ -134,8 +196,6 @@ async function apply(input) {
         selector.proxies = ['DIRECT', 'REJECT'].concat(nodes.map(node => node.name));
         const owner = fs.statSync(profile);
         const runtimeOwner = activeConfig ? fs.statSync(uplink) : owner;
-        const serialized = data => yaml.dump(data, { noRefs: true, lineWidth: -1 })
-            .replace(/^secret: .*$/m, "secret: '" + config.secret.replace(/'/g, "''") + "'");
         const persisted = serialized(config);
         const runtime = serialized(!config.dns && activeConfig && activeConfig.dns ?
             Object.assign({}, config, { dns: activeConfig.dns }) : config);
@@ -154,7 +214,6 @@ async function apply(input) {
         }
         return { imported: nodes.length };
     } finally {
-        editing = false;
         try { fs.unlinkSync(candidate); } catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
 }
@@ -190,13 +249,22 @@ const server = http.createServer(async (request, response) => {
     if (!authorized(request.headers.authorization)) return reply(401, { error: 'Pairing required' });
     try {
         if (request.method === 'GET' && request.url === '/status') return reply(200, await status());
-        if (request.method === 'POST' && request.url === '/import') return reply(200, await apply((await body(request)).input));
+        if (request.method === 'POST' && request.url === '/import') {
+            const input = (await body(request)).input;
+            return reply(200, await change(() => apply(input)));
+        }
+        if (request.method === 'POST' && request.url === '/enabled') {
+            const enabled = (await body(request)).enabled;
+            return reply(200, await change(() => setEnabled(enabled)));
+        }
         if (request.method === 'POST' && request.url === '/select') {
-            if (editing) return reply(409, { error: 'Wait for the profile import' });
             const name = (await body(request)).name;
-            if (typeof name !== 'string' || !(await status()).nodes.includes(name)) return reply(400, { error: 'Unknown proxy' });
-            await core('PUT', '/proxies/' + group, { name });
-            return reply(200, await status());
+            return reply(200, await change(async () => {
+                const selection = await core('GET', '/proxies/' + group);
+                if (typeof name !== 'string' || !selection.all.includes(name)) throw new Error('Unknown proxy');
+                await core('PUT', '/proxies/' + group, { name });
+                return status();
+            }));
         }
         reply(404, { error: 'Unknown action' });
     } catch (error) {
@@ -207,9 +275,11 @@ server.listen(servicePort, '127.0.0.1', () => {
     provision();
     const timer = setInterval(provision, 2500);
     timer.unref();
-    logStream();
+    stream('/logs?level=info', receiveLog);
+    stream('/traffic', receiveTraffic);
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {
     draining = true;
+    for (const ws of streams) ws.terminate();
     server.close(() => process.exit(0));
 });

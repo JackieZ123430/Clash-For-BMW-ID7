@@ -48,6 +48,9 @@ function parseNodes(input) {
 
 function fetchSubscription(address, localProxyPort) {
     return new Promise((resolve, reject) => {
+        if (!Number.isInteger(localProxyPort) || localProxyPort < 1 || localProxyPort > 65535) {
+            return reject(new Error('Turn the proxy on before downloading a subscription'));
+        }
         const url = new URL(address);
         if (url.protocol !== 'https:' || !url.hostname || url.username || url.password ||
             url.href.length > 4096 || /[\x00-\x20"\\]/.test(url.href)) {
