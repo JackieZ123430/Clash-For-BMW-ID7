@@ -1,0 +1,21 @@
+mixed-port: 17890
+allow-lan: false
+bind-address: 127.0.0.1
+external-controller: 127.0.0.1:9090
+secret: '@SECRET@'
+mode: rule
+log-level: info
+find-process-mode: 'off'
+ipv6: false
+tun:
+  enable: false
+profile:
+  store-selected: true
+proxy-groups:
+  - name: MGU-Outbound
+    type: select
+    proxies:
+      - DIRECT
+      - REJECT
+rules:
+  - MATCH,MGU-Outbound

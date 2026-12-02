@@ -1,0 +1,9 @@
+/dist/
+/node_modules/
+**/node_modules/
+**/__pycache__/
+*.tgz
+*.tar.gz
+*.secret
+native-service.json
+oap-sdk/

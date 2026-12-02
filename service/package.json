@@ -1,0 +1,7 @@
+{
+  "name": "clash-for-bmw-id7-service",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=8.16.0" },
+  "dependencies": { "js-yaml": "4.1.1", "ws": "7.5.10" }
+}
